@@ -1,10 +1,10 @@
-[![hacs default](https://img.shields.io/badge/HACS-Default-green.svg)](https://hacs.xyz)
-[![GitHub issues](https://img.shields.io/github/issues/frlequ/homeassistant-mojelektro)](https://github.com/frlequ/homeassistant-mojelektro/issues) 
-![GitHub User's stars](https://img.shields.io/github/stars/frlequ)
-![GitHub Repo stars](https://img.shields.io/github/stars/frlequ/homeassistant-mojelektro)
+# Moj Elektro for Home Assistant
 
+[![Open borut-s/homeassistant-mojelektro in the Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=borut-s&repository=homeassistant-mojelektro&category=integration)
 
-# Home Assistant Integration of Moj Elektro electricity meter 
+This is [borut-s's fork](https://github.com/borut-s/homeassistant-mojelektro) of
+[frlequ/homeassistant-mojelektro](https://github.com/frlequ/homeassistant-mojelektro).
+Both use the same `mojelektro` domain. Install only one copy.
 
 This is an updated version of the custom component for integrating electric utility meter data into Home Assistant. It no longer requires a local certificate to access Moj Elektro but utilizes a **new API** service provided by Informatika.si.
 
@@ -25,13 +25,16 @@ This is an updated version of the custom component for integrating electric util
 
 
 ## Installation
-1. **Either**
-    - Method 1 _(easiest)_: Find and download `Moj Elektro` `integration` in HACS. Moj Elektro is now part of default HACS repository.
-    
-    - Method 2: [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=frlequ&repository=homeassistant-mojelektro&category=integration)
-    
-    - Method 3: Manually copy `mojelektro` folder from [latest release](https://github.com/frlequ/homeassistant-mojelektro/releases/latest) to `custom_components` folder.
-2. _After download restart Home Assistant!_
+
+1. [Open this fork in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=borut-s&repository=homeassistant-mojelektro&category=integration).
+2. Check that the repository is `borut-s/homeassistant-mojelektro` before installing.
+   If needed, add `https://github.com/borut-s/homeassistant-mojelektro` under
+   [Custom repositories](https://my.home-assistant.io/redirect/marketplace_repositories/) as an integration.
+3. Restart Home Assistant after installation. If you already configured Moj Elektro,
+   keep your existing configuration entry.
+
+Version 0.3.0 is under review on the [release/0.3.0 branch](https://github.com/borut-s/homeassistant-mojelektro/tree/release/0.3.0).
+The Marketplace link opens the repository and does not select this branch.
 
 ## Configuration
 In Home Assistant
@@ -67,6 +70,6 @@ https://github.com/frlequ/network-tariff-card
 
 ## Report any issues
 
-Thanks and consider giving me a 🌟 star
+Support [frlequ](https://github.com/frlequ), the original developer of Moj Elektro.
 
 <a href="https://www.buymeacoffee.com/frlequ" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
