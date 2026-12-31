@@ -1,9 +1,10 @@
 # Moj Elektro for Home Assistant
 
+[![Open borut-s/homeassistant-mojelektro in the Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=borut-s&repository=homeassistant-mojelektro&category=integration)
+
 This is [borut-s's fork](https://github.com/borut-s/homeassistant-mojelektro) of
 [frlequ/homeassistant-mojelektro](https://github.com/frlequ/homeassistant-mojelektro).
-The branch for 0.3.0 is under review. It keeps the original `mojelektro` domain.
-Install only one copy of this integration.
+Both use the same `mojelektro` domain. Install only one copy.
 
 ## Changes in 0.3.0
 
@@ -38,12 +39,20 @@ This is an updated version of the custom component for integrating electric util
 
 ## Installation
 
+1. [Open this fork in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=borut-s&repository=homeassistant-mojelektro&category=integration).
+2. Check that the repository is `borut-s/homeassistant-mojelektro` before installing.
+   If needed, add `https://github.com/borut-s/homeassistant-mojelektro` under
+   [Custom repositories](https://my.home-assistant.io/redirect/marketplace_repositories/) as an integration.
+3. Restart Home Assistant after installation. If you already configured Moj Elektro,
+   keep your existing configuration entry.
+
+Version 0.3.0 is under review on the [release/0.3.0 branch](https://github.com/borut-s/homeassistant-mojelektro/tree/release/0.3.0).
+The Marketplace link opens the repository and does not select this branch.
+
 Back up Home Assistant before switching versions. For manual review, copy
 `custom_components/mojelektro` from the review branch into your Home Assistant
 `custom_components` directory and restart Home Assistant. Keep your existing
-configuration entry. An update from the original HACS repository can overwrite a manual copy.
-
-Once published, use the fork URL as a HACS custom repository of type Integration.
+configuration entry. An update from the original repository can overwrite a manual copy.
 
 ## Offline tests
 
@@ -84,6 +93,6 @@ https://github.com/frlequ/network-tariff-card
 
 ## Report any issues
 
-Thanks and consider giving me a 🌟 star
+Support [frlequ](https://github.com/frlequ), the original developer of Moj Elektro.
 
 <a href="https://www.buymeacoffee.com/frlequ" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
