@@ -91,8 +91,8 @@ https://github.com/frlequ/network-tariff-card
     - [ ] Slovenian
 
 
-## Report any issues
+## Acknowledgements
 
-Support [frlequ](https://github.com/frlequ), the original developer of Moj Elektro.
+We thank [frlequ](https://github.com/frlequ), the original developer of the Moj Elektro integration, for the time and effort that went into creating it and sharing it with the Home Assistant community.
 
 <a href="https://www.buymeacoffee.com/frlequ" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
