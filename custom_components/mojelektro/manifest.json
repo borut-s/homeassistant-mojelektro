@@ -4,9 +4,9 @@
   "codeowners": [],
   "config_flow": true,
   "dependencies": [],
-  "documentation": "https://github.com/frlequ/homeassistant-mojelektro",
+  "documentation": "https://github.com/borut-s/homeassistant-mojelektro",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/frlequ/homeassistant-mojelektro/issues",
+  "issue_tracker": "https://github.com/borut-s/homeassistant-mojelektro/issues",
   "requirements": ["requests>=2.25.1"],
-  "version": "0.2.6"
+  "version": "0.3.0"
 }

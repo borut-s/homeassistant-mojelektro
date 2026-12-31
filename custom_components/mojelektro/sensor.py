@@ -54,15 +54,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     )
 
     # Fetch initial data
-    await coordinator.async_refresh()
+    await coordinator.async_config_entry_first_refresh()
 
     # Store coordinator for reference in sensor entities
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
 
-    # Corrected part: Directly iterate over keys of coordinator.data
+    # Register all sensors even when the first response is incomplete.
+    version = await hass.async_add_executor_job(MojElektroSensor.get_version)
+    measurements = ["15min_input", "15min_output"]
+    for period in ("daily", "monthly"):
+        for direction in ("input", "output"):
+            measurements.extend(
+                f"{period}_{direction}{suffix}" for suffix in ("", "_peak", "_offpeak")
+            )
+    measurements.extend(f"daily_input_blok_{i}" for i in range(1, 6))
+    measurements.extend(f"casovni_blok_{i}" for i in range(1, 6))
     sensors = [
-        MojElektroSensor(coordinator, entry.entry_id, measurement, meter_id, hass)
-        for measurement in coordinator.data.keys()
+        MojElektroSensor(coordinator, entry.entry_id, measurement, meter_id, hass, version)
+        for measurement in measurements
     ]
     async_add_entities(sensors)
 
@@ -70,13 +79,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 class MojElektroSensor(CoordinatorEntity, SensorEntity):
     """Representation of a Sensor from MojElektro."""
 
-    def __init__(self, coordinator, entry_id, measurement_name, meter_id, hass):
+    def __init__(self, coordinator, entry_id, measurement_name, meter_id, hass, version):
 
 
         super().__init__(coordinator)
 
         # Store meter_id as an instance variable
         self.meter_id = meter_id
+        self._integration_version = version
 
         current_ids = hass.states.async_entity_ids()
         entity_id = generate_entity_id( ENTITY_ID_FORMAT, f"{DOMAIN}_{measurement_name.lower()}", current_ids )
@@ -84,7 +94,6 @@ class MojElektroSensor(CoordinatorEntity, SensorEntity):
         self._attr_unique_id = f"{meter_id}-{entity_id}"
         self._attr_name = f"Moj Elektro {measurement_name.replace('_', ' ')}"
         self.measurement_name = measurement_name
-        self._last_known_state = None
 
         if self.measurement_name.startswith('casovni_blok'):
             # For casovni_blok sensors
@@ -108,31 +117,23 @@ class MojElektroSensor(CoordinatorEntity, SensorEntity):
             "identifiers": {(DOMAIN, self.meter_id)},  # Use the stored meter_id
             "name": "Moj Elektro",
             "manufacturer": "Moj Elektro",
-            "model": {self.meter_id},  # Include meter_id in the model
-            "sw_version": self.get_version(),
+            "model": str(self.meter_id),  # Include meter_id in the model
+            "sw_version": self._integration_version,
             "entry_type": DeviceEntryType.SERVICE,  # Use enum instead of string
         }
-        _LOGGER.debug(f"Setting up device info {self.meter_id} .")
+
     @property
     def state(self):
         """Return the state of the sensor."""
-        data = self.coordinator.data.get(self.measurement_name)
-        if data is not None:
-            try:
-                # Store the current data as the last known good state
-                self._last_known_state = float(data)
-                return self._last_known_state
-            except ValueError:
-                pass
-        
-        # If data is None or invalid, return the last known good state for casovni_blok sensors
-        if self.measurement_name.startswith('casovni_blok'):
-            return self._last_known_state
-            
-        return None
+        data = (self.coordinator.data or {}).get(self.measurement_name)
+        try:
+            return float(data)
+        except (ValueError, TypeError):
+            return None
 
     # Get the version from the manifest.json
-    def get_version(self):
+    @staticmethod
+    def get_version():
         manifest_path = os.path.join(os.path.dirname(__file__), 'manifest.json')
         with open(manifest_path, 'r') as f:
             manifest = json.load(f)

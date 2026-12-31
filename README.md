@@ -1,10 +1,22 @@
-[![hacs default](https://img.shields.io/badge/HACS-Default-green.svg)](https://hacs.xyz)
-[![GitHub issues](https://img.shields.io/github/issues/frlequ/homeassistant-mojelektro)](https://github.com/frlequ/homeassistant-mojelektro/issues) 
-![GitHub User's stars](https://img.shields.io/github/stars/frlequ)
-![GitHub Repo stars](https://img.shields.io/github/stars/frlequ/homeassistant-mojelektro)
+# Moj Elektro for Home Assistant
 
+This is [borut-s's fork](https://github.com/borut-s/homeassistant-mojelektro) of
+[frlequ/homeassistant-mojelektro](https://github.com/frlequ/homeassistant-mojelektro).
+The branch for 0.3.0 is under review. It keeps the original `mojelektro` domain.
+Install only one copy of this integration.
 
-# Home Assistant Integration of Moj Elektro electricity meter 
+## Changes in 0.3.0
+
+- Restore registration on Home Assistant 2026.12 and read the manifest once outside the event loop.
+- Include the last calendar day of each agreed power period.
+- Assign quarter-hour readings to the Slovenian tariff schedule in effect at the start of the interval.
+  The [new schedule](https://www.uro.si/w/koliko-omreznine-v-prihajajoci-sezoni-2026) takes effect on 1 January 2027.
+- Keep all 24 sensors registered even when some readings are missing.
+
+Related upstream proposals include [#59](https://github.com/frlequ/homeassistant-mojelektro/pull/59),
+[#60](https://github.com/frlequ/homeassistant-mojelektro/pull/60),
+[#67](https://github.com/frlequ/homeassistant-mojelektro/pull/67) and
+[#69](https://github.com/frlequ/homeassistant-mojelektro/pull/69).
 
 This is an updated version of the custom component for integrating electric utility meter data into Home Assistant. It no longer requires a local certificate to access Moj Elektro but utilizes a **new API** service provided by Informatika.si.
 
@@ -25,13 +37,18 @@ This is an updated version of the custom component for integrating electric util
 
 
 ## Installation
-1. **Either**
-    - Method 1 _(easiest)_: Find and download `Moj Elektro` `integration` in HACS. Moj Elektro is now part of default HACS repository.
-    
-    - Method 2: [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=frlequ&repository=homeassistant-mojelektro&category=integration)
-    
-    - Method 3: Manually copy `mojelektro` folder from [latest release](https://github.com/frlequ/homeassistant-mojelektro/releases/latest) to `custom_components` folder.
-2. _After download restart Home Assistant!_
+
+Back up Home Assistant before switching versions. For manual review, copy
+`custom_components/mojelektro` from the review branch into your Home Assistant
+`custom_components` directory and restart Home Assistant. Keep your existing
+configuration entry. An update from the original HACS repository can overwrite a manual copy.
+
+Once published, use the fork URL as a HACS custom repository of type Integration.
+
+## Offline tests
+
+In a virtual environment with Python 3.11 or newer, run `python -m pip install aiohttp`
+and `python -m unittest discover -s tests -v`.
 
 ## Configuration
 In Home Assistant

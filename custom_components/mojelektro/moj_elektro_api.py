@@ -2,11 +2,12 @@ from datetime import datetime, timedelta, date
 import json
 import aiohttp
 import logging
-from dateutil import parser
+from zoneinfo import ZoneInfo
 
 from .const import SETUP_TAG_15_ARRAY, SETUP_TAG_ARRAY, READING_TYPE_ARRAY, SETUP_TAG_BLOCKS_ARRAY
 
 _LOGGER = logging.getLogger(__name__)
+SLOVENIA = ZoneInfo("Europe/Ljubljana")
 
 class MojElektroApi:
     """Class to interact with the MojElektro API."""
@@ -28,7 +29,7 @@ class MojElektroApi:
         """Validate the token by using the getMeterReadings method."""
         try:
             validate = await self.getData()
-            return validate is not None
+            return bool(validate)
         except Exception as e:
             _LOGGER.error(f"Error during token validation: {e}")
             return False
@@ -43,7 +44,6 @@ class MojElektroApi:
             async with self.session.get(url, headers=headers) as response:
                 if response.status == 200:
                     data = await response.json()
-                    _LOGGER.debug(data)
                     return data.get('intervalBlocks') if 'intervalBlocks' in data else None
                 else:
                     _LOGGER.error(f"HTTP error {response.status} when getting meter readings.")
@@ -57,7 +57,7 @@ class MojElektroApi:
         """Get or update cache."""
 
         # Update only at quaterly hour or on empty last_data
-        current_minute = datetime.now().minute
+        current_minute = datetime.now(SLOVENIA).minute
         if self.last_data is None or current_minute in [0, 15, 30, 45]:
 
             #Update Cache
@@ -93,7 +93,7 @@ class MojElektroApi:
 
     async def getCache(self):
         """Update cache from API if nessesary"""
-        if self.cache is None or self.cache_date != datetime.today().date():
+        if self.cache is None or self.cache_date != datetime.now(SLOVENIA).date():
             _LOGGER.debug("Cache has no pre-stored data. Refreshing from API...")
 
             # Connect to API asynchronously
@@ -127,7 +127,7 @@ class MojElektroApi:
 
     def get15MinOffset(self):
         """Get 15min index."""
-        now = datetime.now()
+        now = datetime.now(SLOVENIA)
         return int((now.hour * 60 + now.minute)/15)
 
 
@@ -174,7 +174,7 @@ class MojElektroApi:
                 #construct Url params:
                 params = params + "&option=ReadingType%3D" + readingType
 
-        current_date = datetime.now()
+        current_date = datetime.now(SLOVENIA)
         self.date_to = current_date.strftime("%Y-%m-%d")
         if rType == '15min':
             self.date_from = (current_date - timedelta(days=1)).strftime("%Y-%m-%d")
@@ -192,81 +192,55 @@ class MojElektroApi:
         """Organize sensors and calculate values."""
         sensor_output = {}
 
-        if not data:
-            #return 0 instead od unavailable
-            for item in json.loads(SETUP_TAG_15_ARRAY):
-                sensor_output[item["sensor"]] = "0.0"
-
-        else:
-            for block in data:
-                reading_type = block.get("readingType", "")
-
-                #find tag for readingType
-                tag = self.find_tag(reading_type, json.loads(READING_TYPE_ARRAY),1)
-                sensor = self.find_tag(tag, setup,3)
-
-                if sensor.split("_")[0] == "15min":
-
-                    value = block.get("intervalReadings")[self.get15MinOffset()]['value']
-                    sensor_output[sensor] = str(round(float(value), self.decimal))
-
-                else:
-                    blockLen = len(block.get("intervalReadings", []))
-
-                    #calculate monthly energy
-                    valuemonth = float(block.get("intervalReadings")[blockLen-1]['value']) - float(block.get("intervalReadings")[0]['value'])
-
-                    #calculate daily energy
-                    value = float(block.get("intervalReadings")[blockLen-1]['value']) - float(block.get("intervalReadings")[blockLen-2]['value'])
-
-                    sensor_output[sensor] = str(round(value, self.decimal))
-                    sensorMontly = sensor.replace("daily", "monthly")    
-                    sensor_output[sensorMontly] = str(round(valuemonth, self.decimal))
-                    
+        for block in data or []:
+            tag = self.find_tag(block.get("readingType"), json.loads(READING_TYPE_ARRAY), 1)
+            sensor = self.find_tag(tag, setup, 3)
+            readings = block.get("intervalReadings") or []
+            if not sensor or not readings:
+                continue
+            if sensor.startswith("15min"):
+                offset = self.get15MinOffset()
+                if offset >= len(readings):
+                    continue
+                value = float(readings[offset]["value"])
+            else:
+                if len(readings) < 2:
+                    continue
+                last = float(readings[-1]["value"])
+                value = last - float(readings[-2]["value"])
+                month = last - float(readings[0]["value"])
+                sensor_output[sensor.replace("daily", "monthly")] = str(round(month, self.decimal))
+            sensor_output[sensor] = str(round(value, self.decimal))
         return sensor_output
 
-
     def validateData(self, data):
-        """Validate data from Mojelektro."""
+        """Cache only a full previous day that agrees with the meter."""
+        self.cacheOK = False
+        today = datetime.now(SLOVENIA).date()
+        yesterday = today - timedelta(days=1)
+        start = datetime.combine(yesterday, datetime.min.time(), SLOVENIA)
+        end = datetime.combine(today, datetime.min.time(), SLOVENIA)
+        expected = int((end.timestamp() - start.timestamp()) / 900)
 
-        cache = data
+        def readings(key, tag):
+            code = self.find_tag(tag, json.loads(READING_TYPE_ARRAY), 2)
+            return next((b.get("intervalReadings") or [] for b in data.get(key, [])
+                         if b.get("readingType") == code), [])
 
-
-        if not cache.get("15") or not cache.get("meter"):
-            self.cacheOK = False
-        else:
-            #Check data against itself. This is nessesary as Mojelektro can parse wrong data.
-            cur_date = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
-            match_date = datetime.strptime(cache.get("15")[0]['intervalReadings'][0]['timestamp'], "%Y-%m-%dT%H:%M:%S%z").strftime("%Y-%m-%d")
-
-            #Ugly way get 15min
-            index = self.find_tag("32.0.2.4.1.2.12.0.0.0.0.0.0.0.0.0.3.72.0", cache.get("15"), 4)
-            sum_15min_part = sum(float(item['value']) for item in cache.get("15")[index]['intervalReadings'][10:96])
-            sum_15min = round(sum(float(item['value']) for item in cache.get("15")[index]['intervalReadings'][0:96]), self.decimal)
-
-
-            #Ugly way get daily
-            index = self.find_tag("32.0.4.1.1.2.12.0.0.0.0.0.0.0.0.3.72.0", cache.get("meter"), 4)
-            blockLen = len(cache.get("meter")[index]['intervalReadings'])
-
-
-            sum_et = round(float(cache.get("meter")[index]['intervalReadings'][blockLen-1]['value']) - float(cache.get("meter")[index]['intervalReadings'][blockLen-2]['value']), self.decimal)
-
-
-            if sum_15min == sum_et and sum_15min_part > 0 and cur_date == match_date:
-                self.cacheOK = True
-                _LOGGER.debug("15min and daily meter data seems correct: %s (15min) vs daily %s (daily). Dates also match.", sum_15min, sum_et)
-            elif cur_date != match_date:
-                self.cacheOK = False
-                _LOGGER.debug("Dates do not match: %s and %s. Possible Mojelektro fault.", cur_date, match_date)
-            else:
-                self.cacheOK = False
-                _LOGGER.debug("15min and daily meter data does not match: %s (15min) vs %s (daily). Or dates %s and %s. Possible Mojelektro fault.", sum_15min, sum_et, cur_date, match_date)
-
-        if self.cacheOK:
-            self.cache_date = datetime.today().date()
-            _LOGGER.debug("cache_date updated to today. Data seems correct. Updating sensors...")
-
+        intervals = readings("15", "A+")
+        totals = readings("meter", "A+_T0")
+        if len(intervals) != expected or len(totals) < 2:
+            return
+        first = datetime.fromisoformat(intervals[0]["timestamp"])
+        if first.tzinfo is None:
+            first = first.replace(tzinfo=SLOVENIA)
+        if first.astimezone(SLOVENIA).date() != yesterday:
+            return
+        energy = sum(float(item["value"]) for item in intervals)
+        daily = float(totals[-1]["value"]) - float(totals[-2]["value"])
+        if round(energy, self.decimal) == round(daily, self.decimal):
+            self.cacheOK = True
+            self.cache_date = today
 
     async def get_casovni_blok(self):
         """Get the 'casovni blok' values where 'veljavnost' is true and 'vrsta' is 'OMTO'."""
@@ -314,15 +288,15 @@ class MojElektroApi:
 
     def _extract_casovni_bloki(self, dogovorjene_moci):
         """Extract 'casovni bloki' from 'dogovorjene moci'."""
-        current_date = datetime.now()
-        
+        current_date = datetime.now(SLOVENIA)
+
         for moca in dogovorjene_moci:
             # Parse and convert the datetimes to naive datetimes
             datum_od = datetime.strptime(moca.get('datumOd'), "%Y-%m-%dT%H:%M:%S%z").replace(tzinfo=None)
             datum_do = datetime.strptime(moca.get('datumDo'), "%Y-%m-%dT%H:%M:%S%z").replace(tzinfo=None)
             
             # Check if the current date is within the validity period and veljavnost is true
-            if moca.get('veljavnost') and datum_od <= current_date <= datum_do:
+            if moca.get('veljavnost') and datum_od.date() <= current_date.date() <= datum_do.date():
                 return {f'casovni_blok_{i}': moca.get(f'casovniBlok{i}', 'N/A') for i in range(1, 6)}
 
         return {}
@@ -336,11 +310,12 @@ class MojElektroApi:
         # Specify the readingType
         reading_type = "32.0.2.4.1.2.12.0.0.0.0.0.0.0.0.3.72.0"
 
+        if not any(b.get("readingType") == reading_type and b.get("intervalReadings") for b in data or []):
+            return {}
         for block in data:
             if block.get("readingType") == reading_type:
                 # Extract intervalReadings from the block
                 interval_readings = block.get("intervalReadings", [])
-                _LOGGER.debug(f"interval_readings: {interval_readings} ")
                 for reading in interval_readings:
                     timestamp = reading["timestamp"]
                     value = float(reading["value"])
@@ -419,44 +394,36 @@ class MojElektroApi:
         
         # Check if the date matches any public holiday
         if (date.month, date.day) in public_holidays:
-            print("hollyday")
             return True
 
         return False
 
 
     def calculate_tariff(self, timestamp):
+        """Classify a quarter-hour by its start in Slovenian local time."""
+        end = datetime.fromisoformat(timestamp)
+        if end.tzinfo is None:
+            end = end.replace(tzinfo=SLOVENIA)
+        start = (end - timedelta(minutes=15)).astimezone(SLOVENIA)
+        high = start.month in (11, 12, 1, 2)
+        off = self.is_weekend_or_holiday(start)
+        hour = start.hour
 
-        
-        date = parser.parse(timestamp) - timedelta(minutes=15)
+        if start.year < 2027:
+            if 7 <= hour < 14 or 16 <= hour < 20:
+                base = 1
+            elif 6 <= hour < 22:
+                base = 2
+            else:
+                base = 3
+            return base + int(not high) + int(off)
 
-        
-        month = date.month
-        hour = date.hour
-        is_high_season = month in [11, 12, 1, 2]
-        weekend_or_holiday = self.is_weekend_or_holiday(date)
-
-        # Define tariff rates in a more structured form
-        # (hour_range, high_season_rate, low_season_rate)
-        tariffs = [
-            ((0, 5), (3, 4), (5, 4)),  # Early morning
-            ((6, 6), (2, 3), (4, 3)),  # 6 AM
-            ((7, 13), (1, 2), (3, 2)),  # Morning to early afternoon
-            ((14, 15), (2, 3), (4, 3)),  # Early afternoon
-            ((16, 19), (1, 2), (3, 2)),  # Late afternoon to early evening
-            ((20, 21), (2, 3), (4, 3)),  # Evening
-            ((22, 23), (3, 4), (5, 4)),  # Late evening
-        ]
-
-        for time_range, high_season_tariff, low_season_tariff in tariffs:
-            start, end = time_range
-            if start <= hour <= end:
-                if is_high_season and not weekend_or_holiday:
-                    return high_season_tariff[0]
-                elif not is_high_season and weekend_or_holiday:
-                    return low_season_tariff[0]
-                else:
-                    return high_season_tariff[1] if is_high_season else low_season_tariff[1]
-        
-        # Default tariff if none of the conditions above are met
-        return 0
+        # From 2027, both seasons have only two blocks on non-working days.
+        peak = 6 <= hour < 12 or 17 <= hour < 22
+        if off:
+            return (3 if high else 4) + int(not peak)
+        if hour < 6 or hour >= 22:
+            return 3 if high else 5
+        if high:
+            return 1 if peak and hour < 20 else 2
+        return 3 if peak else 4
